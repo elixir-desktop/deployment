@@ -70,6 +70,7 @@ defmodule Desktop.Deployment.LinuxHostFirstTest do
     rendered = Tooling.eval_eex("rel/linux/host_run.eex", rel, pkg)
 
     assert rendered =~ "unset LD_LIBRARY_PATH LD_PRELOAD"
+    assert rendered =~ "ulimit -n 10000 2>/dev/null || true"
     {unset_pos, _} = :binary.match(rendered, "unset LD_LIBRARY_PATH LD_PRELOAD")
     {dirname_pos, _} = :binary.match(rendered, "dirname \"$0\"")
     assert unset_pos < dirname_pos
@@ -144,6 +145,52 @@ defmodule Desktop.Deployment.LinuxHostFirstTest do
 
     assert LinuxPkg.rpath_for(Path.join(priv, "libwebkit2gtk/WebKitWebProcess"), priv) ==
              "$ORIGIN:$ORIGIN/.."
+  end
+
+  test "append_host_first_env appends elixir_erl_options on MacOS even with default linux_layout" do
+    dir = tmp_dir("macos_env_sh")
+    on_exit(fn -> File.rm_rf!(dir) end)
+
+    env_dir = Path.join([dir, "releases", "1.0.0"])
+    File.mkdir_p!(env_dir)
+    env_sh = Path.join(env_dir, "env.sh")
+    File.write!(env_sh, "#!/bin/sh\n")
+
+    pkg = %Package{
+      name: "MyApp",
+      macos_layout: :host_first,
+      elixir_erl_options: "-pa /tmp/update"
+    }
+
+    assert pkg.linux_layout == :host_first
+    assert :ok = Package.append_host_first_env(MacOS, pkg, dir, "1.0.0")
+
+    written = File.read!(env_sh)
+    assert written =~ ~s(export ELIXIR_ERL_OPTIONS=")
+    assert written =~ "-pa /tmp/update"
+  end
+
+  test "append_host_first_env appends ulimit, ERL_EPMD_ADDRESS, and ELIXIR_ERL_OPTIONS on Linux" do
+    dir = tmp_dir("linux_env_sh")
+    on_exit(fn -> File.rm_rf!(dir) end)
+
+    env_dir = Path.join([dir, "releases", "1.0.0"])
+    File.mkdir_p!(env_dir)
+    env_sh = Path.join(env_dir, "env.sh")
+    File.write!(env_sh, "#!/bin/sh\n")
+
+    pkg = %Package{
+      name: "MyApp",
+      linux_layout: :host_first,
+      elixir_erl_options: "-pa /tmp/update"
+    }
+
+    assert :ok = Package.append_host_first_env(Linux, pkg, dir, "1.0.0")
+
+    written = File.read!(env_sh)
+    assert written =~ "ulimit -n 10000 2>/dev/null || true"
+    assert written =~ "export ERL_EPMD_ADDRESS=127.0.0.1"
+    assert written =~ "-pa /tmp/update"
   end
 
   defp tmp_dir(name) do

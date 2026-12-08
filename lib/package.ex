@@ -73,55 +73,50 @@ defmodule Desktop.Deployment.Package do
     vm_args_out = Path.join([rel_path, "releases", vsn, "vm.args"])
     File.write!(vm_args_out, content)
 
-    maybe_append_host_first_elixir_erl_options(pkg, rel_path, vsn)
+    append_host_first_env(os(), pkg, rel_path, vsn)
     copy_extra_files(os(), pkg)
   end
 
-  defp maybe_append_host_first_elixir_erl_options(
-         %Package{linux_layout: :host_first, elixir_erl_options: opts},
-         rel_path,
-         vsn
-       ) do
-    if os() == Linux do
-      env_sh = Path.join([rel_path, "releases", vsn, "env.sh"])
-      extra = if is_binary(opts) and opts != "", do: " #{opts}", else: ""
+  @doc false
+  def append_host_first_env(
+        Linux,
+        %Package{linux_layout: :host_first, elixir_erl_options: opts},
+        rel_path,
+        vsn
+      ) do
+    env_sh = Path.join([rel_path, "releases", vsn, "env.sh"])
+    extra = if is_binary(opts) and opts != "", do: " #{opts}", else: ""
 
-      append = """
+    append = """
 
-      ulimit -n 10000 2>/dev/null || true
-      export ERL_EPMD_ADDRESS=127.0.0.1
-      export ELIXIR_ERL_OPTIONS="+sssdio 128 +sbwt none +sbwtdcpu none +sbwtdio none +scl false +swct lazy +swt high +swtdcpu high +swtdio high -kernel inet_dist_use_interface {127,0,0,1}#{extra} "
-      """
+    ulimit -n 10000 2>/dev/null || true
+    export ERL_EPMD_ADDRESS=127.0.0.1
+    export ELIXIR_ERL_OPTIONS="+sssdio 128 +sbwt none +sbwtdcpu none +sbwtdio none +scl false +swct lazy +swt high +swtdcpu high +swtdio high -kernel inet_dist_use_interface {127,0,0,1}#{extra} "
+    """
 
-      File.write!(env_sh, File.read!(env_sh) <> append)
-    end
-
+    File.write!(env_sh, File.read!(env_sh) <> append)
     :ok
   end
 
-  defp maybe_append_host_first_elixir_erl_options(%Package{elixir_erl_options: ""}, _, _), do: :ok
+  def append_host_first_env(
+        MacOS,
+        %Package{macos_layout: :host_first, elixir_erl_options: opts},
+        rel_path,
+        vsn
+      )
+      when is_binary(opts) and opts != "" do
+    env_sh = Path.join([rel_path, "releases", vsn, "env.sh"])
 
-  defp maybe_append_host_first_elixir_erl_options(
-         %Package{elixir_erl_options: opts, macos_layout: :host_first},
-         rel_path,
-         vsn
-       )
-       when is_binary(opts) do
-    if os() == MacOS do
-      env_sh = Path.join([rel_path, "releases", vsn, "env.sh"])
+    append = """
 
-      append = """
+    export ELIXIR_ERL_OPTIONS="+sssdio 128 +sbwt none +sbwtdcpu none +sbwtdio none +scl false +swct lazy +swt high +swtdcpu high +swtdio high -kernel inet_dist_use_interface {127,0,0,1} #{opts} "
+    """
 
-      export ELIXIR_ERL_OPTIONS="+sssdio 128 +sbwt none +sbwtdcpu none +sbwtdio none +scl false +swct lazy +swt high +swtdcpu high +swtdio high -kernel inet_dist_use_interface {127,0,0,1} #{opts} "
-      """
-
-      File.write!(env_sh, File.read!(env_sh) <> append)
-    end
-
+    File.write!(env_sh, File.read!(env_sh) <> append)
     :ok
   end
 
-  defp maybe_append_host_first_elixir_erl_options(_, _, _), do: :ok
+  def append_host_first_env(_, _, _, _), do: :ok
 
   defp copy_extra_files(
          Windows,

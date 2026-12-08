@@ -1,6 +1,7 @@
 #!/bin/sh
 set -e
 unset LD_LIBRARY_PATH LD_PRELOAD
+ulimit -n 10000 2>/dev/null || true
 
 ROOT="$(cd "$(dirname "$0")" && pwd -P)"
 RELEASE_ROOT="$ROOT/<%= @package.release_subdir %>"
