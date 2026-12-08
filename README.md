@@ -160,25 +160,42 @@ In addition the keychain to be used can be specified using:
 
 ### Linux -> makeself
 
+**Default packaging uses host-first layout** (native host wrapper + binary own the process; Mix release + bundled GTK/WebKit libs live under `beam/`):
+
+```
+MyApp/
+  MyApp                   # launcher script (unsets host LD_*, exports GTK/WebKit/REDIRECTIONS, preloads libredirector.so)
+  DesktopWebView          # native host binary ($ORIGIN RUNPATH into beam/lib/<app>-<vsn>/priv)
+  DesktopWebView.ini      # generated host config
+  beam/                   # Mix release (package.release_subdir, default "beam")
+    bin/<app>
+    erts-.../
+    lib/<app>-<vsn>/priv/ # bundled GTK 3 / WebKit2GTK + WebKit subprocesses + libredirector.so
+    releases/...
+```
+
+Locate the host binary via (first match wins):
+
+1. `package.host_binary`
+2. `DESKTOP_HOST_BINARY` (or legacy `DESKTOP_WEBVIEW_BINARY`)
+3. Convention discovery: any Mix dependency that ships `priv/native/linux/<executable>`
+
+**Distro compatibility baseline**: **Ubuntu 20.04 LTS** (glibc 2.31, matching Steam's Linux support baseline) with **GTK 3 + WebKit2GTK 4.0** (`libgtk-3-dev`, `libwebkit2gtk-4.0-dev`). Bundled `.run` installers package GTK, WebKit2GTK, WebKit helper binaries, and `libredirector.so` with `$ORIGIN` RUNPATHs.
+
+Set `linux_layout: :release_first` in `package()` to keep the legacy flat Mix release with `run.eex` + heart (OTP `:wx`). Deprecated alias: `webview_backend: :wx`.
+
 #### Known Issues / Comments
 
-* wxWidgets notifications+taskbar support is really varying accross distributions. Currently we have a pure Elixir dbus implementation.
-
-* Getting distribution independent linux binaries is really though. Main issues have been library dependencies of different versions. Future thoughts for this:
-    * Switch to AppImage
-    * Switch to deb packages
-    * other?
-
-# Build dependencies
+* For `:host_first`, `DesktopWebView` owns the system tray natively via GDBus (`org.kde.StatusNotifierItem` + `com.canonical.dbusmenu`) and spawns BEAM with sanitized environment variables.
 
 ## Building on Ubuntu Linux
 
 **Install Dependencies and Tools:**
 ```
 # Tools
-sudo apt install curl git inotify-tools libtool automake make lksctp-tools build-essential patchelf
-# Build dependencies
-sudo apt install libssl-dev libjpeg-dev libpng-dev libtiff-dev zlib1g-dev libncurses5-dev libssh-dev unixodbc-dev libgmp3-dev libwebkit2gtk-4.0-dev libsctp-dev libgtk-3-dev libnotify-dev libsecret-1-dev catch mesa-common-dev libglu1-mesa-dev freeglut3-dev
+sudo apt install curl git inotify-tools libtool automake make lksctp-tools build-essential patchelf cmake pkg-config
+# Build dependencies (host-first DesktopWebView baseline: Ubuntu 20.04 LTS / GTK 3 + WebKit2GTK 4.0)
+sudo apt install libssl-dev libjpeg-dev libpng-dev libtiff-dev zlib1g-dev libncurses5-dev libssh-dev unixodbc-dev libgmp3-dev libgtk-3-dev libwebkit2gtk-4.0-dev libnotify-dev libjson-glib-dev libsctp-dev
 ```
 
 **Install wxWidgets 3.1.5:**

@@ -35,6 +35,15 @@ defmodule Desktop.Deployment.Package do
             #              <release_subdir>/ (e.g. beam/); no run.vbs/heart
             # :release_first — flat Mix release with run.vbs/run.bat + heart (legacy wx)
             windows_layout: :host_first,
+            # Linux .run layout:
+            # :host_first — wrapper script + native host + ini at root, Mix release under
+            #              <release_subdir>/ (e.g. beam/)
+            # :release_first — flat Mix release with wrapper + heart (legacy wx)
+            linux_layout: :host_first,
+            # Single-instance host mode (:single | :multi | nil -> defaults to :single for host_first)
+            instances: nil,
+            # Relative path under the release app (e.g. "priv/recovery.exs") for host startup recovery
+            recovery_script: nil,
             # Absolute path to the native host binary (host_first). Prefer
             # package.host_binary or DESKTOP_HOST_BINARY; otherwise any Mix dep that
             # ships priv/native/macos/<exe> or priv/native/windows/<exe>.exe is
@@ -64,33 +73,50 @@ defmodule Desktop.Deployment.Package do
     vm_args_out = Path.join([rel_path, "releases", vsn, "vm.args"])
     File.write!(vm_args_out, content)
 
-    maybe_append_host_first_elixir_erl_options(pkg, rel_path, vsn)
+    append_host_first_env(os(), pkg, rel_path, vsn)
     copy_extra_files(os(), pkg)
   end
 
-  defp maybe_append_host_first_elixir_erl_options(%Package{elixir_erl_options: ""}, _, _), do: :ok
+  @doc false
+  def append_host_first_env(
+        Linux,
+        %Package{linux_layout: :host_first, elixir_erl_options: opts},
+        rel_path,
+        vsn
+      ) do
+    env_sh = Path.join([rel_path, "releases", vsn, "env.sh"])
+    extra = if is_binary(opts) and opts != "", do: " #{opts}", else: ""
 
-  defp maybe_append_host_first_elixir_erl_options(
-         %Package{elixir_erl_options: opts, macos_layout: :host_first},
-         rel_path,
-         vsn
-       )
-       when is_binary(opts) do
-    if os() == MacOS do
-      env_sh = Path.join([rel_path, "releases", vsn, "env.sh"])
+    append = """
 
-      append = """
+    ulimit -n 10000 2>/dev/null || true
+    export ERL_EPMD_ADDRESS=127.0.0.1
+    export ELIXIR_ERL_OPTIONS="+sssdio 128 +sbwt none +sbwtdcpu none +sbwtdio none +scl false +swct lazy +swt high +swtdcpu high +swtdio high -kernel inet_dist_use_interface {127,0,0,1}#{extra} "
+    """
 
-      export ELIXIR_ERL_OPTIONS="+sssdio 128 +sbwt none +sbwtdcpu none +sbwtdio none +scl false +swct lazy +swt high +swtdcpu high +swtdio high -kernel inet_dist_use_interface {127,0,0,1} #{opts} "
-      """
-
-      File.write!(env_sh, File.read!(env_sh) <> append)
-    end
-
+    File.write!(env_sh, File.read!(env_sh) <> append)
     :ok
   end
 
-  defp maybe_append_host_first_elixir_erl_options(_, _, _), do: :ok
+  def append_host_first_env(
+        MacOS,
+        %Package{macos_layout: :host_first, elixir_erl_options: opts},
+        rel_path,
+        vsn
+      )
+      when is_binary(opts) and opts != "" do
+    env_sh = Path.join([rel_path, "releases", vsn, "env.sh"])
+
+    append = """
+
+    export ELIXIR_ERL_OPTIONS="+sssdio 128 +sbwt none +sbwtdcpu none +sbwtdio none +scl false +swct lazy +swt high +swtdcpu high +swtdio high -kernel inet_dist_use_interface {127,0,0,1} #{opts} "
+    """
+
+    File.write!(env_sh, File.read!(env_sh) <> append)
+    :ok
+  end
+
+  def append_host_first_env(_, _, _, _), do: :ok
 
   defp copy_extra_files(
          Windows,
@@ -313,42 +339,9 @@ defmodule Desktop.Deployment.Package do
   def create_installer(%Package{} = pkg) do
     case os() do
       MacOS -> Package.MacOS.release(pkg)
-      Linux -> linux_release(pkg)
+      Linux -> Package.Linux.release(pkg)
       Windows -> Package.Windows.release(pkg)
     end
-  end
-
-  defp linux_release(%Package{release: %Mix.Release{path: rel_path, version: vsn} = rel} = pkg) do
-    build_root = Path.join([rel_path, "..", ".."]) |> Path.expand()
-    arch = arch()
-    out_file = Path.join(build_root, "#{pkg.name}-#{vsn}-linux-#{arch}.run")
-
-    File.rm(out_file)
-
-    content = eval_eex(toolpath("rel/linux/install.eex"), rel, pkg)
-    File.write!(Path.join(rel_path, "install"), content)
-    File.chmod!(Path.join(rel_path, "install"), 0o755)
-
-    run_content = eval_eex(toolpath("rel/linux/run.eex"), rel, pkg)
-    File.write!(Path.join(rel_path, pkg.name), run_content)
-    File.chmod!(Path.join(rel_path, pkg.name), 0o755)
-
-    # Remove the original release bin/ dir
-    File.rm_rf!(Path.join(rel_path, "bin"))
-
-    :file.set_cwd(String.to_charlist(rel_path))
-
-    cmd!(toolpath("rel/linux/makeself.sh"), [
-      "--xz",
-      "--threads",
-      "0",
-      rel_path,
-      out_file,
-      pkg.name,
-      "./install"
-    ])
-
-    %{pkg | priv: Map.put(pkg.priv, :installer_name, out_file)}
   end
 
   def win32_codesign(signfun, root) do
