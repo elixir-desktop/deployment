@@ -36,26 +36,22 @@ defmodule Desktop.Deployment do
         _ -> :host_first
       end
 
-    macos_layout =
-      case Map.fetch(opts, :macos_layout) do
-        {:ok, layout} -> layout
-        :error -> default_layout
-      end
-
-    windows_layout =
-      case Map.fetch(opts, :windows_layout) do
-        {:ok, layout} -> layout
-        :error -> default_layout
-      end
-
     host_binary = Map.get(opts, :host_binary) || Map.get(opts, :webview_binary)
 
     opts
     |> Map.drop([:webview_backend, :webview_binary])
-    |> Map.put(:macos_layout, macos_layout)
-    |> Map.put(:windows_layout, windows_layout)
+    |> Map.put(:macos_layout, resolve_layout(opts, :macos_layout, default_layout))
+    |> Map.put(:windows_layout, resolve_layout(opts, :windows_layout, default_layout))
+    |> Map.put(:linux_layout, resolve_layout(opts, :linux_layout, default_layout))
     |> Map.put(:host_binary, host_binary)
     |> Map.to_list()
+  end
+
+  defp resolve_layout(opts, key, default_layout) do
+    case Map.fetch(opts, key) do
+      {:ok, layout} -> layout
+      :error -> default_layout
+    end
   end
 
   def generate_installer(%Mix.Release{} = rel) do
