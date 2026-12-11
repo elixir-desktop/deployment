@@ -104,7 +104,7 @@ All builds (specifically NIFs) are built using msys2, because it's mostly linux 
 
 1) `mix deployment` will generate the release binaries
 
-Windows PE metadata (default icon, manifest, version info, checksum) is applied with **libpe** (`mix pe.update`). ImageMagick (`magick convert`) still resizes `package.icon` (PNG) to `icon.ico` before embedding. WinRun4J `rcedit.exe` is no longer used.
+Windows PE metadata (default icon, manifest, version info, checksum) is applied with **libpe** (`mix pe.update`). ImageMagick (`magick`) resizes `package.icon` (PNG) to `icon.ico` before embedding. The PNG path comes before `-resize`. WinRun4J `rcedit.exe` is no longer used.
 
 To support windows code signing the user has to create two certificate files `app_key.pem` and `app_key.pem` (e.g. get from sectigo) and put them into the `rel/win32/` subdirectory.
 

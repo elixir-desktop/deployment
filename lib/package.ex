@@ -118,6 +118,31 @@ defmodule Desktop.Deployment.Package do
 
   def append_host_first_env(_, _, _, _), do: :ok
 
+  # ImageMagick 7.1.2 exits 1 for `magick convert`. `magick` reads the image
+  # before `-resize`. An option before the image is a v6 `convert` habit.
+  def write_windows_icon!(src, dst \\ "icon.ico") do
+    run_magick!([src, "-resize", "64x64", dst])
+  end
+
+  def write_splash_png!(src, dst \\ "splash.png") do
+    run_magick!([
+      "-size",
+      "128x128",
+      "xc:#dcdcdc",
+      src,
+      "-resize",
+      "128x128",
+      "-gravity",
+      "center",
+      "-compose",
+      "over",
+      "-composite",
+      dst
+    ])
+  end
+
+  defp run_magick!(args), do: cmd!("magick", args)
+
   defp copy_extra_files(
          Windows,
          %Package{release: %Mix.Release{path: rel_path, version: vsn} = rel} = pkg
@@ -128,7 +153,7 @@ defmodule Desktop.Deployment.Package do
     File.rename!(erl, new_name)
 
     # Updating icon
-    cmd!("magick", ["convert", "-resize", "64x64", pkg.icon, "icon.ico"])
+    write_windows_icon!(pkg.icon)
 
     priv_import!(pkg, "icon.ico", strip: false)
 
@@ -217,21 +242,7 @@ defmodule Desktop.Deployment.Package do
     # transparent gutters cannot show as vertical bands on the host UI.
     # Force-overwrite: Mix :assemble may already have copied priv/splash.png
     # into the release, and priv_import! skips existing files.
-    cmd!("magick", [
-      "convert",
-      "-size",
-      "128x128",
-      "xc:#dcdcdc",
-      path,
-      "-resize",
-      "128x128",
-      "-gravity",
-      "center",
-      "-compose",
-      "over",
-      "-composite",
-      "splash.png"
-    ])
+    write_splash_png!(path)
 
     dst = Path.join(priv(pkg), "splash.png")
     File.mkdir_p!(priv(pkg))
