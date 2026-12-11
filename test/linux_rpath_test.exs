@@ -242,7 +242,7 @@ defmodule Desktop.Deployment.LinuxRpathTest do
       rendered = Tooling.eval_eex("rel/linux/install.eex", rel, pkg)
 
       assert rendered =~ ~s(StartupWMClass=MyApp)
-      assert rendered =~ ~s(SingleMainWindow=true)
+      assert rendered =~ "SingleMainWindow=true\nCategories="
       assert rendered =~ ~s(Exec=%ROOTDIR%/MyApp daemon -- %U)
 
       cleanup_cmd =
