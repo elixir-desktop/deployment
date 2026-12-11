@@ -113,6 +113,7 @@ defmodule Desktop.Deployment.LinuxHostFirstTest do
     assert rendered =~ ~s(Exec=%ROOTDIR%/MyApp %U)
     assert rendered =~ ~s(Icon=%ROOTDIR%/beam/lib/myapp-1.2.3/priv/icon.png)
     assert rendered =~ ~s(StartupWMClass=MyApp)
+    assert rendered =~ ~s(SingleMainWindow=true)
     assert rendered =~ ~s(nohup "$INSTALL_DIR/$APP_NAME" >/dev/null 2>&1 &)
     assert rendered =~ ~s(sed -i "s^\\"$REL_PRIV/^\\"$PRIV_DIR/^g" "$cache")
   end
