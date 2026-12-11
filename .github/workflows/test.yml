@@ -59,3 +59,40 @@ jobs:
         export MACOS_KEYCHAIN=$HOME/Library/Keychains/macos-build.keychain
         export DEVELOPER_ID=-
         mix test test/codesign_test.exs test/locate_uid_test.exs
+
+  windows-magick:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ImageMagick 7
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: mingw-w64-x86_64-imagemagick
+          path-type: inherit
+
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "27"
+          elixir-version: "1.18"
+
+      - name: Resize a PNG with the same command as the Windows package
+        shell: bash
+        run: |
+          # The runner already has a Visual Studio magick. Put the MSYS2 binary first.
+          mingw_bin="$(cygpath -u "${{ steps.msys2.outputs.msys2-location }}/mingw64/bin")"
+          export PATH="${mingw_bin}:${PATH}"
+          magick_path="$(command -v magick)"
+          echo "magick=${magick_path}"
+          case "${magick_path}" in
+            *mingw64/bin*) ;;
+            *) echo "::error::magick is not the MSYS2 binary: ${magick_path}"; exit 1 ;;
+          esac
+          magick -version
+          mix local.hex --force
+          mix local.rebar --force
+          mix deps.get
+          mix test test/magick_test.exs
