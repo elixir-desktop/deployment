@@ -4,6 +4,8 @@
 #
 
 APP_NAME="<%= @package.name %>"
+<% desktop_single_window =
+  if @package.instances == :multi, do: "", else: "SingleMainWindow=true\n" %>
 
 if test x"$1" = x"" ; then
     INSTALL_DIR="$HOME/$APP_NAME"
@@ -39,7 +41,7 @@ GenericName[en]=<%= @package.description %>
 Comment[en]=<%= @package.description_long %>
 Icon=%ROOTDIR%/<%= @package.release_subdir %>/lib/<%= @package.app_name %>-<%= @release.version %>/<%= @package.icon %>
 StartupWMClass=<%= @package.name %>
-Categories=<%= @package.category_gnome %>
+<%= desktop_single_window %>Categories=<%= @package.category_gnome %>
 <%= for scheme <- @package.schemes do %>
 MimeType=x-scheme-handler/<%= scheme %>;
 <% end %>
@@ -68,7 +70,8 @@ Comment=<%= @package.description_long %>
 GenericName[en]=<%= @package.description %>
 Comment[en]=<%= @package.description_long %>
 Icon=%ROOTDIR%/lib/<%= @package.app_name %>-<%= @release.version %>/<%= @package.icon %>
-Categories=<%= @package.category_gnome %>
+StartupWMClass=<%= @package.name %>
+<%= desktop_single_window %>Categories=<%= @package.category_gnome %>
 <%= for scheme <- @package.schemes do %>
 MimeType=x-scheme-handler/<%= scheme %>;
 <% end %>

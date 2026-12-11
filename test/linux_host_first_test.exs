@@ -113,8 +113,36 @@ defmodule Desktop.Deployment.LinuxHostFirstTest do
     assert rendered =~ ~s(Exec=%ROOTDIR%/MyApp %U)
     assert rendered =~ ~s(Icon=%ROOTDIR%/beam/lib/myapp-1.2.3/priv/icon.png)
     assert rendered =~ ~s(StartupWMClass=MyApp)
+    assert rendered =~ "SingleMainWindow=true\nCategories="
     assert rendered =~ ~s(nohup "$INSTALL_DIR/$APP_NAME" >/dev/null 2>&1 &)
     assert rendered =~ ~s(sed -i "s^\\"$REL_PRIV/^\\"$PRIV_DIR/^g" "$cache")
+  end
+
+  test "install.eex omits SingleMainWindow when instances is multi" do
+    rel = %Mix.Release{name: :myapp, version: "1.2.3", path: "/tmp/myapp"}
+
+    base = %Package{
+      name: "MyApp",
+      name_long: "My App",
+      description: "Desc",
+      description_long: "Long Desc",
+      icon: "priv/icon.png",
+      category_gnome: "GNOME;GTK;",
+      schemes: ["myapp"],
+      app_name: :myapp,
+      instances: :multi,
+      release: rel
+    }
+
+    host = %{base | priv: %{linux_layout: :host_first, host_executable: "DesktopWebView"}}
+    host_script = Tooling.eval_eex("rel/linux/install.eex", rel, host)
+    assert host_script =~ ~s(StartupWMClass=MyApp)
+    refute host_script =~ "SingleMainWindow"
+
+    release_script = Tooling.eval_eex("rel/linux/install.eex", rel, base)
+    assert release_script =~ ~s(StartupWMClass=MyApp)
+    assert release_script =~ ~s(Exec=%ROOTDIR%/MyApp daemon -- %U)
+    refute release_script =~ "SingleMainWindow"
   end
 
   test "resolve_host_binary! honors DESKTOP_HOST_BINARY" do
